@@ -1,0 +1,22 @@
+# PinMirror
+
+Check a student robotics team's connector sketch against a six-position drawing, even if the two views face opposite directions.
+
+Open index.html directly in Chrome. The app works offline without dependencies, keys or a build. Or serve this directory with `python3 -m http.server 8000 --bind 127.0.0.1` and open http://127.0.0.1:8000/.
+
+1. The sample was sketched from the rear. Select Rear. The four apparent differences disappear.
+2. Select Two crossed labels, then Rear. Click wire 2 on the sketch. The table traces it from A1 on paper to A3 in front coordinates. The drawing calls for A2.
+3. Select Hidden reversal. Both strings are identical. Selecting Front conflicts with the recorded example view. Select Rear to reveal the four differences. Download the text comparison.
+4. To try your own pair, enter two permutations of 123456. Changing an input clears the selected view. Use the view from the sketch's documentation. The software cannot determine whether your entry is correct.
+
+## Reproduction
+
+Run `node check.js` with Node 18+ for the model check. The reference synthesizes a rear view by splitting the six-character string into rows and reversing each. The app instead maps each output slot to a source index. Across all 720 permutations and two views for drawing 123456, a raw equality check falsely rejected one correct sketch and accepted one reversed arrangement. With accurate view metadata, the app reproduced every original arrangement. Drawing 612435 is a separate check. This is an exhaustive test of the stated model, not field reliability.
+
+Optional UI check with Python 3.9+, Playwright and installed Chrome: `python3 -B browser_check.py`. This runs offline after installation. Allow about ten seconds. The checks cover 320, 390, 1024 and 1360 pixel widths, label tracing, comparison export, invalid entries, reset and view conflicts.
+
+## Boundaries and credits
+
+Only the same fictional connector with a top key in both views is supported. The model assumes two rows of three uniquely numbered wires, no rotation and no missing contacts. No physical or electrical testing is performed. Nobody has validated this with a robot team.
+
+TE Connectivity's [catalog](https://www.te.com/content/dam/te-com/documents/appliances/global/circular-plastic-connectors-catalog.pdf#page=75) illustrates the importance of specifying the viewing face on different hardware. [CableEye](https://www.camiresearch.com/cable-testers/cable-continuity-tester.html) illustrates hardware-based cable testing. No vendor drawings, data or code were used. OpenAI Codex generated the idea, implementation, fictional fixtures, tests, documentation and demonstration. Chrome, Playwright and PyAV were used in verification and demo production. The app uses plain HTML, CSS and JavaScript.

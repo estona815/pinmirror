@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>PinMirror | Connector sketch lab</title>
+<link rel="stylesheet" href="style.css"><script src="map.js" defer></script><script src="lab.js" defer></script></head>
+<body><main>
+<header><strong><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 8h12v24H4zM24 8h12v24H24z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M10 15v10M30 15v10M20 3v34" stroke="currentColor" stroke-width="3"/></svg>PinMirror</strong><span>CONNECTOR SKETCH LAB</span><button id="reset">Reset</button></header>
+<section class="intro"><div><p class="eyebrow">ROBOTICS CLUB &nbsp; / &nbsp; BENCH 01</p><h1>Which side did you sketch?</h1><p>Compare the wire labels on a six-slot plug with your team’s drawing. Keep the key on top.</p></div></section>
+<div class="samples" role="group" aria-label="Load example"><b>Try a case</b><button data-case="0">Rear sketch</button><button data-case="1">Two crossed labels</button><button data-case="2">Hidden reversal</button></div>
+<section class="workspace">
+<div class="diagram">
+<div class="bar"><b>01 &nbsp; Compare sketches</b><small>2 × 3 &nbsp; / &nbsp; KEY UP</small></div>
+<div class="pair">
+<div><h2>Drawing <small>FRONT</small></h2><div id="targetBox" class="plug"></div><label for="target">Expected wire IDs</label><input id="target" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="format"></div>
+<div><h2>Your sketch <small>RAW</small></h2><div id="sketchBox" class="plug"></div><label for="sketch">Observed wire IDs</label><input id="sketch" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="format"></div>
+</div>
+<p id="format">Read left to right, top row first. Use digits 1–6 exactly once in each box. Select a wire to trace its position.</p>
+<fieldset><legend>Which face was visible when recording the sketch?</legend><div class="switch"><label><input type="radio" name="view" value="unknown" checked><span>Not sure</span></label><label><input type="radio" name="view" value="front"><span>Front</span></label><label><input type="radio" name="view" value="rear"><span>Rear</span></label></div></fieldset>
+</div>
+<aside><div class="bar"><b>02 &nbsp; Read the evidence</b></div>
+<div id="verdict" aria-live="polite" aria-atomic="true"></div>
+<div id="trace"></div><div id="path" aria-live="polite"></div><button id="report">Download comparison</button></aside>
+</section>
+<details><summary>How to read the sketch and where it can fail</summary>
+<p>Use the same connector with the same key at the top in both views. Front means looking at the mating face. Rear means looking at the wire entry side. Reversing the viewing direction flips each row horizontally. A1–A3 and B1–B3 describe page positions, not manufacturer pin numbers.</p>
+<p>Check the view label on the original drawing. A perfect fit under one interpretation cannot establish the viewing direction. Rotated images, duplicate labels, missing contacts and other geometries fall outside this model. This sketch tool cannot test electrical continuity or certify equipment.</p>
+<p>Fictional examples only. Data stays in this tab. OpenAI Codex generated the implementation, examples, tests and text.</p></details>
+<footer>PinMirror &nbsp; / &nbsp; Offline-ready &nbsp; · &nbsp; No uploads</footer>
+</main></body></html>
