@@ -108,6 +108,66 @@ function trace(){
   $('path').textContent=found&&expected?
     'Wire '+selected+' · Sketch '+found.cells[2].textContent+' maps to '+found.cells[0].textContent+'. Drawing expects '+expected.cells[0].textContent+'.':'';
 }
+// Identify ambiguous positions on the source sheet, without choosing a replacement.
+function inspectIDs(raw){
+  const positions=Array.from({length:6},()=>[]);
+  const invalid=[];
+  if(raw.length===6){
+    for(let i=0;i<6;i++){
+      if(/^[1-6]$/.test(raw[i])) positions[Number(raw[i])-1].push(i);
+      else invalid.push(i);
+    }
+  }
+  return {positions,invalid};
+}
+function explainEntry(id){
+  const field=$(id), box=$(id+'Note'), raw=field.value;
+  box.replaceChildren();
+  box.hidden=!!PinMirror.parse(raw);
+  if(box.hidden)return;
+  function note(msg){
+    const p=document.createElement('p');
+    p.textContent=msg;box.append(p);
+  }
+  if(!/^[0-9]*$/.test(raw)){
+    note('Use only digits 1–6. Check for spaces, separators or hidden characters. No slots assigned.');
+    return;
+  }
+  if(raw.length!==6){
+    note('Expected 6 digits. Found '+raw.length+'. Check the original before assigning positions.');
+    return;
+  }
+  const {positions,invalid}=inspectIDs(raw);
+  const slot=i=>PinMirror.slots[i];
+  const label=id==='target'?'Drawing':'Raw sketch';
+  const focus=[];
+  if(invalid.length){
+    note('Outside 1–6 at '+invalid.map(slot).join(', ')+'.');
+    focus.push(...invalid);
+  }
+  positions.forEach((items,i)=>{
+    if(items.length<2)return;
+    note('ID '+(i+1)+' repeats at '+items.map(slot).join(', ')+'.');
+    focus.push(...items);
+  });
+  note('Missing: '+positions.flatMap((items,i)=>items.length?[]:[i+1]).join(', ')+'. Check the original. Select a position to review its digit.');
+  focus.sort((a,b)=>a-b).forEach(i=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent='Select '+slot(i);
+    button.setAttribute('aria-label',label+' · Select '+slot(i)+' · digit '+raw[i]);
+    button.style.cssText='margin:2px;padding:8px;min-height:44px;background:#fbe7c0;color:#352c1c;border:1px solid #8b6227;border-radius:6px';
+    button.onclick=()=>{field.focus();field.setSelectionRange(i,i+1)};
+    box.append(button);
+  });
+}
+for(const id of ['target','sketch']){
+  const box=document.createElement('div');
+  box.id=id+'Note';
+  box.setAttribute('role','status');
+  $(id).after(box);
+  $(id).setAttribute('aria-describedby',$(id).getAttribute('aria-describedby')+' '+box.id);
+}
 function draw(){
   const a=$('target').value,b=$('sketch').value,face=document.querySelector('input[name=view]:checked').value;
   const result=PinMirror.compare(a,b,face);
@@ -117,6 +177,7 @@ function draw(){
   origin.textContent=source;
   own.hidden=sampleSketch===null;
   for(const id of ['target','sketch']){
+    explainEntry(id);
     $(id).setAttribute('aria-invalid',String(!PinMirror.parse($(id).value)));plug(id,$(id).value);
   }
   document.querySelectorAll('[data-case]').forEach(el=>el.setAttribute('aria-pressed',String(+el.dataset.case===active)));
