@@ -29,7 +29,70 @@ function plug(id,raw) {
     return '<button '+(parsed?'data-wire="'+n+'"':'disabled')+' aria-label="'+id+' '+slot+' wire '+n+'" aria-pressed="'+(n===selected)+'"><i style="--wire:'+(colors[n-1]||'#b4c1bd')+'">'+n+'</i>'+slot+'</button>';
   }).join('');
 }
+// A row maps the expected ID to the ID shown at that same drawing slot.
+// A validated pair of permutations decomposes into disjoint cycles.
+function labelLoops(rows){
+  const next=new Map(rows.map(r=>[r.want,r.got]));
+  const groups=[];
+  for(const {want} of rows){
+    if(!next.has(want))continue;
+    const loop=[];
+    let id=want;
+    while(next.has(id)){
+      loop.push(id);
+      const following=next.get(id);
+      next.delete(id);
+      id=following;
+    }
+    if(loop.length>1)groups.push(loop);
+  }
+  return groups;
+}
+const loops=document.createElement('div');
+loops.id='loops';
+loops.setAttribute('aria-live','polite');
+$('path').after(loops);
+function groupText(groups){
+  return groups.length?groups.map(g=>[...g,g[0]].join(' → ')).join('  /  '):'No misplaced labels';
+}
+function explainLoops(result,face){
+  loops.replaceChildren();
+  loops.hidden=result.state==='invalid';
+  if(loops.hidden)return;
+  const title=document.createElement('b');
+  title.textContent='Follow the label loops';
+  const intro=document.createElement('p');
+  intro.textContent='At the same drawing slot, read expected → observed. Follow that ID to the next slot until it returns. Matching IDs are omitted.';
+  loops.append(title,intro);
+  for(const side of face==='unknown'?['front','rear']:[face]){
+    const groups=labelLoops(result.views[side].rows);
+    const head=document.createElement('b');
+    head.textContent=(face==='unknown'?'If ':'Reading as ')+side+' · '+groups.length+(groups.length===1?' loop':' loops');
+    loops.append(head);
+    if(!groups.length){const p=document.createElement('p');p.textContent='No misplaced labels.';loops.append(p);}
+    for(const g of groups){
+      const line=document.createElement('div');
+      line.dataset.members=g.join('');
+      line.style.cssText='padding:7px 10px;margin:6px 0;border-left:4px solid #377461;overflow-wrap:anywhere;font-weight:600';
+      line.textContent=groupText([g]);
+      loops.append(line);
+    }
+  }
+  const tip=document.createElement('small');
+  tip.textContent='Select a label above to highlight its loop. Loop count cannot establish the viewing face or the cause.';
+  loops.append(tip);
+}
+function markLoops(){
+  for(const line of loops.querySelectorAll('[data-members]')){
+    const active=!!selected&&line.dataset.members.includes(selected);
+    line.style.background=active?'#ffe1b9':'#eef5ed';
+    line.style.borderLeftColor=active?'#a4430c':'#377461';
+    line.textContent=(active?'Selected · ':'')+groupText([[...line.dataset.members]]);
+  }
+}
+
 function trace(){
+  markLoops();
   document.querySelectorAll('[data-wire]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.wire===selected)));
   if(pending.length){
     const path=pending.find(x=>x.wire===selected);
@@ -48,6 +111,7 @@ function trace(){
 function draw(){
   const a=$('target').value,b=$('sketch').value,face=document.querySelector('input[name=view]:checked').value;
   const result=PinMirror.compare(a,b,face);
+  explainLoops(result,face);
   const fromSample=sampleSketch!==null && b===cases[sampleSketch];
   const source=fromSample?'Example sketch · recorded from the rear':'Custom sketch · confirm the recorded face';
   origin.textContent=source;
@@ -81,7 +145,7 @@ function draw(){
   list.innerHTML='<table><thead><tr><th>Slot</th><th>Want</th><th>From</th><th>Got</th><th>Check</th></tr></thead><tbody>'+rows.map(x=>'<tr data-row="'+x.want+'" class="'+(x.ok?'':'bad')+'"><td>'+x.slot+'</td><td>'+x.want+'</td><td>'+x.source+'</td><td>'+x.got+'</td><td>'+(x.ok?'Same':'Diff')+'</td></tr>').join('')+'</tbody></table>';
   trace();
   if(conflict)return;
-  report=['PinMirror | Six-slot sketch comparison','Key up | View supplied by user: '+face,'Sketch source: '+(fromSample?'example (rear)':'custom entry'),'Drawing: '+a,'Raw sketch: '+b,note,'Differences: '+count,tip,'','Drawing slot,Expected,Sketch position,Observed,Result',...rows.map(r=>[r.slot,r.want,r.source,r.got,r.ok?'Same':'Diff'].join(',')),'','Labels only. This does not verify continuity or equipment safety.'].join('\n');
+  report=['PinMirror | Six-slot sketch comparison','Key up | View supplied by user: '+face,'Sketch source: '+(fromSample?'example (rear)':'custom entry'),'Drawing: '+a,'Raw sketch: '+b,note,'Differences: '+count,'Label loops (expected to observed): '+groupText(labelLoops(rows)),tip,'','Drawing slot,Expected,Sketch position,Observed,Result',...rows.map(r=>[r.slot,r.want,r.source,r.got,r.ok?'Same':'Diff'].join(',')),'','Labels only. This does not verify continuity or equipment safety.'].join('\n');
   $('report').disabled=false;
 }
 function loadCase(i){
