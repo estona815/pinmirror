@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const cases=['321654','231654','123456'];
 const colors=['#ffae76','#b0c6ff','#dbed85','#fdabc3','#82ded9','#d0b6ff'];
+let pending=[];
 let selected=null, active=0, report='';
 function plug(id,raw) {
   const parsed=PinMirror.parse(raw);
@@ -12,6 +13,13 @@ function plug(id,raw) {
 }
 function trace(){
   document.querySelectorAll('[data-wire]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.wire===selected)));
+  if(pending.length){
+    const path=pending.find(x=>x.wire===selected);
+    const message={both:'Matches from either face.',depends:'The recorded face matters.',neither:'Mismatch from either face.'};
+    $('path').textContent=path?
+      'Wire '+path.wire+' · Sketch '+path.source+' → Front '+path.front+' / Rear '+path.rear+'. Drawing expects '+path.want+'. '+message[path.status]:'';
+    return;
+  }
   const rows=Array.from(document.querySelectorAll('[data-row]'));
   const found=rows.find(r=>r.cells[3].textContent===selected);
   const expected=rows.find(r=>r.dataset.row===selected);
@@ -28,14 +36,20 @@ function draw(){
   document.querySelectorAll('[data-case]').forEach(el=>el.setAttribute('aria-pressed',String(+el.dataset.case===active)));
   const verdict=$('verdict'),list=$('trace');
   $('report').disabled=true;report='';list.replaceChildren();$('path').textContent='';
+  pending=result.paths||[];
   if(result.state==='invalid'){
     verdict.innerHTML='<h3 class="warn">Check the '+(result.field==='target'?'drawing':'sketch')+'</h3><p>Enter six unique wire IDs from 1 to 6. No comparison is available yet.</p>';return;
   }
   if(result.state==='unresolved'){
+    const fixed=pending.filter(x=>x.status==='neither').map(x=>x.wire);
+    const summary=fixed.length?'Mismatch from either face: '+fixed.join(', ')+'.':
+      result.views.front.count && result.views.rear.count?'Each wire can fit separately, but no one face fits the whole sketch.':'One face fits all six labels. This does not prove the view.';
     const caution=active===2?'This example was recorded from the rear. The raw numbers hide a reversal.':'A match alone cannot identify the side. Use the view recorded with the sketch.';
     verdict.innerHTML='<h3>Two possible readings</h3><p>'+caution+'</p>';
     list.innerHTML=['front','rear'].map((v,i)=>'<div class="option"><span>Seen from '+v+'</span><b>'+result.views[v].count+' differences</b></div>').join('')+
-      '<p class="choice"><b>Confirm the view first.</b><br>For the included examples, choose Rear. For your own sketch, use its documented view.</p>';return;
+      '<p><b>'+summary+'</b><br>Select a wire to compare both paths.</p>'+
+      '<p class="choice">Confirm the recorded face to export. All examples use Rear.</p>';
+    trace();return;
   }
   const {count,rows,swapped}=result;
   const tip=swapped?'Labels at '+swapped.join(' and ')+' appear exchanged.':count?'Review the highlighted positions.':'Every transformed label agrees with the drawing.';

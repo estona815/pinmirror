@@ -18,7 +18,16 @@ const PinMirror = (() => {
       });
       views[side] = {rows,count:rows.filter(x=>!x.ok).length};
     }
-    if(face==='unknown') return {state:'unresolved',views};
+    if(face==='unknown') {
+      // An individual label may be decidable even when the whole view isn't.
+      const paths=expected.map((wire,i)=>{
+        const front=views.front.rows.find(row=>row.got===wire);
+        const rear=views.rear.rows.find(row=>row.got===wire);
+        const status=front.ok && rear.ok ? 'both' : front.ok || rear.ok ? 'depends' : 'neither';
+        return {wire,want:slots[i],source:front.source,front:front.slot,rear:rear.slot,status};
+      });
+      return {state:'unresolved',views,paths};
+    }
     const selected=views[face];
     const wrong=selected.rows.filter(r=>!r.ok);
     return {state:wrong.length?'different':'aligned',views,...selected,

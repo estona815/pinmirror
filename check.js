@@ -27,3 +27,22 @@ for(const x of ['','111111','1234567','12345','12345a','123450','12345 ','123456
   assert.equal(compare(x,'123456','rear').state,'invalid');
 }
 assert.deepEqual(compare('123456','231654','rear').swapped,['A2','A3']);
+
+// Independent reference using string positions and a row reversal.
+const slots=['A1','A2','A3','B1','B2','B3'];
+let paths=0;
+for(const drawing of ['123456','612435']){
+  for(const raw of permutations('123456')){
+    const result=compare(drawing,raw,'unknown');
+    assert.equal(result.state,'unresolved');
+    assert.equal(result.paths.length,6);
+    for(const wire of drawing){
+      const f=raw.indexOf(wire),r=rowFlip(raw).indexOf(wire),want=drawing.indexOf(wire);
+      const status=f===want&&r===want?'both':f===want||r===want?'depends':'neither';
+      assert.deepEqual(result.paths.find(x=>x.wire===wire),
+        {wire,want:slots[want],source:slots[f],front:slots[f],rear:slots[r],status});
+      paths++;
+    }
+  }
+}
+console.log('Unknown-face paths checked:',paths);
