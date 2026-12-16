@@ -302,7 +302,40 @@ function previewRevision(old,sketch){
  const possible=['front','rear'].filter(v=>views[v].count===0);
  line('strong',possible.length?'Only the '+possible[0]+' interpretation repeats the saved sketch.':
   both.length?'Neither view repeats the saved sketch.':'Each slot can agree separately, but no single view matches all six.');
- line('p','These are comparisons with the saved labels. Confirm the recorded face from the notes before exporting.');
+ // A slot can agree in one view even though no single view matches the whole record.
+ const front=views.front.rows.filter(r=>!r.ok).map(r=>r.slot);
+ const rear=views.rear.rows.filter(r=>!r.ok).map(r=>r.slot);
+ const lower=Math.min(front.length,rear.length);
+ const proof=document.createElement('section');
+ proof.id='revisionBound';
+ proof.style.cssText='background:white;border:1px solid #adccbf;border-radius:10px;padding:12px;margin:12px 0;line-height:1.5';
+ const note=(tag,text)=>{
+  const el=document.createElement(tag);
+  el.textContent=text;
+  proof.append(el);
+ };
+ note('strong',lower===0?'A complete match is possible.':
+  lower===6?'All six slots differ either way.':
+  front.length===rear.length?lower+' slots differ in either reading.':'At least '+lower+' slots differ.');
+ for(const [face,slots] of [['Front',front],['Rear',rear]]){
+  const row=document.createElement('div');
+  row.dataset.reading=face;
+  row.style.cssText='padding:7px 0;border-bottom:1px solid #dceae4';
+  const title=document.createElement('b');
+  title.textContent=face+' · '+slots.length+' different';
+  row.append(title,document.createElement('br'),show(slots));
+  proof.append(row);
+ }
+ const extra=lower-both.length;
+ if(extra){
+  const rearOnly=front.find(slot=>!rear.includes(slot));
+  const frontOnly=rear.find(slot=>!front.includes(slot));
+  note('p',rearOnly+' matches only from the rear. '+frontOnly+' matches only from the front. One sketch cannot use both views.');
+  note('div',both.length?both.length+' fixed, plus at least '+extra+' more depending on the view.':'No individual slot is certain to differ.');
+ }
+ note('p','These counts compare sketches. They cannot identify the recorded face.');
+ panel.append(proof);
+ line('p','Confirm the recorded face from the notes before exporting.');
  changes.append(panel);
 }
 function compareSaved(){
