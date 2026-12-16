@@ -241,7 +241,7 @@ for(const id of ['target','sketch']){
 // Compare locally with the active export. Never treat pasted text as markup.
 const comparison=document.createElement('details');
 comparison.style.cssText='margin-top:16px;border-top:1px solid #899991;padding:12px 0;overflow-wrap:anywhere';
-comparison.innerHTML='<summary style="cursor:pointer;font-weight:700;padding:8px 0">Check a saved comparison</summary><p>Keep this comparison here or paste a saved text report. Clear the box before keeping a different one. Reset changes the example and leaves the box alone. Download a copy before leaving the page. The app checks the saved drawing, sketch and view against their own result before comparing revisions. Text stays in this tab. Matching text cannot establish which face was actually seen.</p><button type="button" id="keepCurrent">Keep current report</button><label for="saved">Saved report</label><textarea autocomplete="off" spellcheck="false" id="saved" rows="5" style="display:block;width:100%;min-width:0;font:14px/1.4 monospace;margin:6px 0;padding:8px;color:#172726;background:white;border:1px solid #809285;border-radius:8px"></textarea><button type="button" id="emptySaved">Clear saved text</button><p id="compareNote" role="status"></p>';
+comparison.innerHTML='<summary style="cursor:pointer;font-weight:700;padding:8px 0">Check a saved comparison</summary><p>Keep this comparison here, open a downloaded report or paste its text. Clear the box before keeping a different one. Reset changes the example and leaves the box alone. Download a copy before leaving the page. The app checks the saved drawing, sketch and view against their own result before comparing revisions. Text stays in this tab. Matching text cannot establish which face was actually seen.</p><button type="button" id="keepCurrent">Keep current report</button><label for="saved">Saved report</label><textarea autocomplete="off" spellcheck="false" id="saved" rows="5" style="display:block;width:100%;min-width:0;font:14px/1.4 monospace;margin:6px 0;padding:8px;color:#172726;background:white;border:1px solid #809285;border-radius:8px"></textarea><button type="button" id="emptySaved">Clear saved text</button><p id="compareNote" role="status"></p>';
 $('report').after(comparison);
 function explanation({swapped,count},face){
   const tip=swapped?'Labels at '+swapped.join(' and ')+' appear exchanged.':count?'Review the highlighted positions.':'Every transformed label agrees with the drawing.';
@@ -342,6 +342,7 @@ function revisionRows(old,now){
 }
 $('keepCurrent').onclick=()=>{
  if(!report||$('saved').value)return;
+ cancelRead();
  $('saved').value=report;
  compareSaved();
  $('saved').focus();
@@ -408,10 +409,80 @@ function previewRevision(old,sketch){
  line('p','Confirm the recorded face from the notes before exporting.');
  changes.append(panel);
 }
+function invalidFormat(old){
+ return old.length!==19||old[0]!=='PinMirror | Six-slot sketch comparison'||
+     old[9]!==''||old[10]!=='Drawing slot,Expected,Sketch position,Observed,Result'||
+     old[17]!==''||old[18]!=='Labels only. This does not verify continuity or equipment safety.' ||
+     !/^Key up \| View supplied by user: (front|rear)$/.test(old[1])||
+     !/^Sketch source: (custom entry|example \(rear\))$/.test(old[2])||
+     !old[3].startsWith('Drawing: ')||!PinMirror.parse(old[3].slice(9))||
+     !old[4].startsWith('Raw sketch: ')||!PinMirror.parse(old[4].slice(12))||
+     !/^Differences: [0-6]$/.test(old[6])||
+     PinMirror.slots.some((slot,i)=>!old[11+i].startsWith(slot+',')||!/^([AB][123]),[1-6],[AB][123],[1-6],(Same|Diff)$/.test(old[11+i]));
+}
+function normalizeReport(raw){
+ return raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n$/,'');
+}
+const openLocal=document.createElement('button');
+openLocal.type='button';
+openLocal.id='openLocal';
+openLocal.textContent='Open local report';
+const fileStatus=document.createElement('p');
+fileStatus.id='fileStatus';
+fileStatus.setAttribute('role','status');
+const picker=document.createElement('input');
+picker.type='file';
+picker.accept='.txt,text/plain';
+picker.hidden=true;
+picker.style.display='none';
+$('keepCurrent').after(openLocal,picker,fileStatus);
+openLocal.style.margin='6px 0';
+let readVersion=0;
+function cancelRead(){
+ readVersion++;
+ fileStatus.textContent='';
+}
+openLocal.onclick=()=>{
+ if(!$('saved').value)picker.click();
+};
+picker.onchange=async()=>{
+ const file=picker.files[0];
+ picker.value='';
+ if(!file||$('saved').value)return;
+ const version=++readVersion;
+ if(file.size>4096){
+  fileStatus.textContent='File too large. Choose a PinMirror text report up to 4 KB.';
+  return;
+ }
+ fileStatus.textContent='Reading locally…';
+ try{
+  const bytes=await file.arrayBuffer();
+  if(version!==readVersion||$('saved').value)return;
+  const text=normalizeReport(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  const lines=text.split('\n');
+  if(invalidFormat(lines)){
+   fileStatus.textContent='Not a complete PinMirror report. Nothing was loaded.';
+   return;
+  }
+  const problem=inconsistent(lines);
+  if(problem){
+   fileStatus.textContent='Inconsistent report. '+problem+' Nothing was loaded.';
+   return;
+  }
+  $('saved').value=text;
+  compareSaved();
+  fileStatus.textContent='Opened locally. The saved view belongs to the old sketch only.';
+  $('saved').focus();
+  $('saved').setSelectionRange(0,0);
+ }catch{
+  if(version===readVersion)fileStatus.textContent='Cannot read this file. Choose a UTF-8 PinMirror text report or paste the report into Saved report.';
+ }
+};
 function compareSaved(){
+ openLocal.disabled=Boolean($('saved').value);
  $('keepCurrent').disabled=!report||Boolean($('saved').value);
  changes.replaceChildren();
- const text=$('saved').value.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n$/,'');
+ const text=normalizeReport($('saved').value);
  let msg='';
  const preview=!report && text && document.querySelector('input[name=view]:checked').value==='unknown' &&
   PinMirror.parse($('target').value) && PinMirror.parse($('sketch').value);
@@ -420,15 +491,7 @@ function compareSaved(){
  else if(text===report)msg='Report matches the current export. All six slot rows agree with the screen.';
  else{
   const old=text.split('\n'),now=report.split('\n');
-  if(old.length!==19||old[0]!=='PinMirror | Six-slot sketch comparison'||
-     old[9]!==''||old[10]!=='Drawing slot,Expected,Sketch position,Observed,Result'||
-     old[17]!==''||old[18]!=='Labels only. This does not verify continuity or equipment safety.' ||
-     !/^Key up \| View supplied by user: (front|rear)$/.test(old[1])||
-     !/^Sketch source: (custom entry|example \(rear\))$/.test(old[2])||
-     !old[3].startsWith('Drawing: ')||!PinMirror.parse(old[3].slice(9))||
-     !old[4].startsWith('Raw sketch: ')||!PinMirror.parse(old[4].slice(12))||
-     !/^Differences: [0-6]$/.test(old[6])||
-     PinMirror.slots.some((slot,i)=>!old[11+i].startsWith(slot+',')||!/^([AB][123]),[1-6],[AB][123],[1-6],(Same|Diff)$/.test(old[11+i])))
+  if(invalidFormat(old))
    msg='Cannot compare this format. Paste a complete current-format PinMirror report.';
   else{
    const issue=inconsistent(old);
@@ -457,8 +520,8 @@ function compareSaved(){
  }
  $('compareNote').textContent=msg;
 }
-$('saved').oninput=compareSaved;
-$('emptySaved').onclick=()=>{$('saved').value='';compareSaved();$('saved').focus()};
+$('saved').oninput=()=>{cancelRead();compareSaved()};
+$('emptySaved').onclick=()=>{cancelRead();$('saved').value='';compareSaved();$('saved').focus()};
 let displayedView;
 function draw(){
  try{
