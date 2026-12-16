@@ -171,7 +171,7 @@ for(const id of ['target','sketch']){
 // Compare locally with the active export. Never treat pasted text as markup.
 const comparison=document.createElement('details');
 comparison.style.cssText='margin-top:16px;border-top:1px solid #899991;padding:12px 0;overflow-wrap:anywhere';
-comparison.innerHTML='<summary style="cursor:pointer;font-weight:700;padding:8px 0">Check a saved comparison</summary><p>Paste a PinMirror text report below. The app checks the saved drawing, sketch and view against their own result before comparing revisions. Text stays in this tab. Matching text cannot establish which face was actually seen.</p><label for="saved">Saved report</label><textarea autocomplete="off" spellcheck="false" id="saved" rows="5" style="display:block;width:100%;min-width:0;font:14px/1.4 monospace;margin:6px 0;padding:8px;color:#172726;background:white;border:1px solid #809285;border-radius:8px"></textarea><button type="button" id="emptySaved">Clear pasted text</button><p id="compareNote" role="status"></p>';
+comparison.innerHTML='<summary style="cursor:pointer;font-weight:700;padding:8px 0">Check a saved comparison</summary><p>Keep this comparison here or paste a saved text report. Clear the box before keeping a different one. Reset changes the example and leaves the box alone. Download a copy before leaving the page. The app checks the saved drawing, sketch and view against their own result before comparing revisions. Text stays in this tab. Matching text cannot establish which face was actually seen.</p><button type="button" id="keepCurrent">Keep current report</button><label for="saved">Saved report</label><textarea autocomplete="off" spellcheck="false" id="saved" rows="5" style="display:block;width:100%;min-width:0;font:14px/1.4 monospace;margin:6px 0;padding:8px;color:#172726;background:white;border:1px solid #809285;border-radius:8px"></textarea><button type="button" id="emptySaved">Clear saved text</button><p id="compareNote" role="status"></p>';
 $('report').after(comparison);
 function explanation({swapped,count},face){
   const tip=swapped?'Labels at '+swapped.join(' and ')+' appear exchanged.':count?'Review the highlighted positions.':'Every transformed label agrees with the drawing.';
@@ -229,7 +229,26 @@ function revisionRows(old,now){
   changes.append(card);
  }
  if(old[3]!==now[3]){
-  changes.textContent='Different drawing or viewing face. Check the reference before interpreting changes in agreement.';
+  // Both reports already passed the consistency check. Compare like coordinates.
+  const panel=document.createElement('div');
+  panel.style.cssText='background:#fff4df;padding:12px;color:#172726;border-left:4px solid #a45323;overflow-wrap:anywhere';
+  const heading=document.createElement('strong');
+  heading.textContent='Different drawing · check the reference first';
+  panel.append(heading);
+  const deltas=column=>PinMirror.slots.flatMap((slot,i)=>{
+   const [a,b]=[old,now].map(lines=>lines[11+i].split(',')[column]);
+   return a===b?[]:[slot+' ('+a+' → '+b+')'];
+  });
+  for(const [name,column] of [['Drawing',1],['Aligned sketch',3]]){
+   const values=deltas(column);
+   const line=document.createElement('p');
+   line.textContent=name+(values.length?' changed at '+values.join(', ')+'.':' stayed the same.');
+   panel.append(line);
+  }
+  const warning=document.createElement('small');
+  warning.textContent='The two counts use different references. Confirm the drawing revision before deciding whether any label was corrected.';
+  panel.append(warning);
+  changes.append(panel);
   return;
  }
  const head=document.createElement('strong');
@@ -251,7 +270,15 @@ function revisionRows(old,now){
  if(rows.childElementCount)changes.append(head,rows);
  else if(old[1]!==now[1])changes.append('Both records match the drawing at all six slots after alignment.');
 }
+$('keepCurrent').onclick=()=>{
+ if(!report||$('saved').value)return;
+ $('saved').value=report;
+ compareSaved();
+ $('saved').focus();
+ $('saved').setSelectionRange(0,0);
+};
 function compareSaved(){
+ $('keepCurrent').disabled=!report||Boolean($('saved').value);
  changes.replaceChildren();
  const text=$('saved').value.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n$/,'');
  let msg='';
