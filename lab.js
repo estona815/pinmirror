@@ -277,17 +277,49 @@ $('keepCurrent').onclick=()=>{
  $('saved').focus();
  $('saved').setSelectionRange(0,0);
 };
+// No current report exists in this mode. Compare only with the saved sketch,
+// and never infer that the face with fewer discrepancies was the recorded one.
+function previewRevision(old,sketch){
+ const saved=old.slice(11,17).map(row=>row.split(',')[3]).join('');
+ const {views}=PinMirror.compare(saved,sketch,'unknown');
+ const panel=document.createElement('div');
+ panel.style.cssText='padding:12px;background:#eef5ed;color:#172726;border-left:4px solid #28755f;overflow-wrap:anywhere';
+ function line(tag,text){
+  const node=document.createElement(tag);
+  node.textContent=text;
+  panel.append(node);
+ }
+ line('strong','Compared with the saved sketch · '+saved+' in front view');
+ const both=[],either=[],same=[];
+ PinMirror.slots.forEach((slot,i)=>{
+  const hits=Number(views.front.rows[i].ok)+Number(views.rear.rows[i].ok);
+  [both,either,same][hits].push(slot);
+ });
+ const show=slots=>slots.join(', ')||'none';
+ line('p','Different in both views: '+show(both));
+ line('p','Depends on the view: '+show(either));
+ line('p','Same in both views: '+show(same));
+ const possible=['front','rear'].filter(v=>views[v].count===0);
+ line('strong',possible.length?'Only the '+possible[0]+' interpretation repeats the saved sketch.':
+  both.length?'Neither view repeats the saved sketch.':'Each slot can agree separately, but no single view matches all six.');
+ line('p','These are comparisons with the saved labels. Confirm the recorded face from the notes before exporting.');
+ changes.append(panel);
+}
 function compareSaved(){
  $('keepCurrent').disabled=!report||Boolean($('saved').value);
  changes.replaceChildren();
  const text=$('saved').value.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n$/,'');
  let msg='';
- if(!report)msg='Confirm a valid sketch and view first. No comparison yet.';
+ const preview=!report && text && document.querySelector('input[name=view]:checked').value==='unknown' &&
+  PinMirror.parse($('target').value) && PinMirror.parse($('sketch').value);
+ if(!report&&!preview)msg='Confirm a valid sketch and view first. No comparison yet.';
  else if(!text)msg='Paste the whole report to compare it with the current export.';
  else if(text===report)msg='Report matches the current export. All six slot rows agree with the screen.';
  else{
   const old=text.split('\n'),now=report.split('\n');
-  if(old.length!==now.length||[0,9,10,17,18].some(i=>old[i]!==now[i])||
+  if(old.length!==19||old[0]!=='PinMirror | Six-slot sketch comparison'||
+     old[9]!==''||old[10]!=='Drawing slot,Expected,Sketch position,Observed,Result'||
+     old[17]!==''||old[18]!=='Labels only. This does not verify continuity or equipment safety.' ||
      !/^Key up \| View supplied by user: (front|rear)$/.test(old[1])||
      !/^Sketch source: (custom entry|example \(rear\))$/.test(old[2])||
      !old[3].startsWith('Drawing: ')||!PinMirror.parse(old[3].slice(9))||
@@ -299,6 +331,12 @@ function compareSaved(){
    const issue=inconsistent(old);
    if(issue){
     $('compareNote').textContent='Saved report is internally inconsistent. '+issue+' Compare with the original notes before comparing revisions.';
+    return;
+   }
+   if(preview){
+    const sameDrawing=old[3].slice(9)===$('target').value;
+    $('compareNote').textContent=sameDrawing?'Unconfirmed view · preview only.':'Drawing changed. Confirm the view to compare revisions.';
+    if(sameDrawing)previewRevision(old,$('sketch').value);
     return;
    }
    revisionRows(old,now);
