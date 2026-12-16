@@ -171,8 +171,35 @@ for(const id of ['target','sketch']){
 // Compare locally with the active export. Never treat pasted text as markup.
 const comparison=document.createElement('details');
 comparison.style.cssText='margin-top:16px;border-top:1px solid #899991;padding:12px 0;overflow-wrap:anywhere';
-comparison.innerHTML='<summary style="cursor:pointer;font-weight:700;padding:8px 0">Check a saved comparison</summary><p>Paste a PinMirror text report below. The comparison stays in this tab. Matching text cannot establish which face was actually seen.</p><label for="saved">Saved report</label><textarea autocomplete="off" spellcheck="false" id="saved" rows="5" style="display:block;width:100%;min-width:0;font:14px/1.4 monospace;margin:6px 0;padding:8px;color:#172726;background:white;border:1px solid #809285;border-radius:8px"></textarea><button type="button" id="emptySaved">Clear pasted text</button><p id="compareNote" role="status"></p>';
+comparison.innerHTML='<summary style="cursor:pointer;font-weight:700;padding:8px 0">Check a saved comparison</summary><p>Paste a PinMirror text report below. The app checks the saved drawing, sketch and view against their own result before comparing revisions. Text stays in this tab. Matching text cannot establish which face was actually seen.</p><label for="saved">Saved report</label><textarea autocomplete="off" spellcheck="false" id="saved" rows="5" style="display:block;width:100%;min-width:0;font:14px/1.4 monospace;margin:6px 0;padding:8px;color:#172726;background:white;border:1px solid #809285;border-radius:8px"></textarea><button type="button" id="emptySaved">Clear pasted text</button><p id="compareNote" role="status"></p>';
 $('report').after(comparison);
+function explanation({swapped,count},face){
+  const tip=swapped?'Labels at '+swapped.join(' and ')+' appear exchanged.':count?'Review the highlighted positions.':'Every transformed label agrees with the drawing.';
+  const note=face==='rear'?'Each row was reversed.':'Rows were read as drawn.';
+  return {note,tip};
+}
+function reportText(a,b,face,fromSample,result){
+  const {rows,count}=result,{note,tip}=explanation(result,face);
+  return ['PinMirror | Six-slot sketch comparison','Key up | View supplied by user: '+face,'Sketch source: '+(fromSample?'example (rear)':'custom entry'),'Drawing: '+a,'Raw sketch: '+b,note,'Differences: '+count,'Label loops (expected to observed): '+groupText(labelLoops(rows)),tip,'','Drawing slot,Expected,Sketch position,Observed,Result',...rows.map(r=>[r.slot,r.want,r.source,r.got,r.ok?'Same':'Diff'].join(',')),'','Labels only. This does not verify continuity or equipment safety.'].join('\n');
+}
+// Check the saved sketch on its own terms before comparing revisions.
+function inconsistent(lines){
+ const face=lines[1].endsWith('rear')?'rear':'front';
+ const sample=lines[2]==='Sketch source: example (rear)';
+ const a=lines[3].slice(9),b=lines[4].slice(12);
+ if(sample&&(face!=='rear'||!cases.includes(b)))
+  return 'The stated example source conflicts with the saved view or sketch.';
+ const result=PinMirror.compare(a,b,face);
+ const expected=reportText(a,b,face,sample,result).split('\n');
+ const bad=[];
+ if(lines[5]!==expected[5])bad.push('row direction');
+ if(lines[6]!==expected[6])bad.push('difference count (saved '+lines[6].slice(13)+', recalculated '+result.count+')');
+ if(lines[7]!==expected[7])bad.push('label loops');
+ if(lines[8]!==expected[8])bad.push('summary');
+ const slots=PinMirror.slots.filter((_,i)=>lines[11+i]!==expected[11+i]);
+ if(slots.length)bad.push('slot rows '+slots.join(', '));
+ return bad.length?'Recheck '+bad.join(' · ')+'.':'';
+}
 function compareSaved(){
  const text=$('saved').value.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n$/,'');
  let msg='';
@@ -190,6 +217,11 @@ function compareSaved(){
      PinMirror.slots.some((slot,i)=>!old[11+i].startsWith(slot+',')||!/^([AB][123]),[1-6],[AB][123],[1-6],(Same|Diff)$/.test(old[11+i])))
    msg='Cannot compare this format. Paste a complete current-format PinMirror report.';
   else{
+   const issue=inconsistent(old);
+   if(issue){
+    $('compareNote').textContent='Saved report is internally inconsistent. '+issue+' Compare with the original notes before comparing revisions.';
+    return;
+   }
    const changed=['view','source','drawing','raw sketch','row direction','difference count','label loops','summary'].filter((_,i)=>old[i+1]!==now[i+1]);
    const slots=PinMirror.slots.filter((_,i)=>old[11+i]!==now[11+i]);
    msg='Report differs.'+(changed.length?' Changed fields: '+changed.join(', ')+'.':'')+
@@ -233,14 +265,13 @@ function draw(){
     trace();return;
   }
   const {count,rows,swapped}=result;
-  const tip=swapped?'Labels at '+swapped.join(' and ')+' appear exchanged.':count?'Review the highlighted positions.':'Every transformed label agrees with the drawing.';
-  const note=face==='rear'?'Each row was reversed.':'Rows were read as drawn.';
+  const {tip,note}=explanation(result,face);
   const conflict=fromSample&&face==='front'?' This sketch is documented as rear. You chose front.':'';
   verdict.innerHTML='<h3 class="'+(count||conflict?'warn':'choice')+'">'+(conflict?'View conflict':count?count+' positions differ':'All 6 labels match')+'</h3><p>'+note+conflict+' '+tip+'</p>';
   list.innerHTML='<table><thead><tr><th>Slot</th><th>Want</th><th>From</th><th>Got</th><th>Check</th></tr></thead><tbody>'+rows.map(x=>'<tr data-row="'+x.want+'" class="'+(x.ok?'':'bad')+'"><td>'+x.slot+'</td><td>'+x.want+'</td><td>'+x.source+'</td><td>'+x.got+'</td><td>'+(x.ok?'Same':'Diff')+'</td></tr>').join('')+'</tbody></table>';
   trace();
   if(conflict)return;
-  report=['PinMirror | Six-slot sketch comparison','Key up | View supplied by user: '+face,'Sketch source: '+(fromSample?'example (rear)':'custom entry'),'Drawing: '+a,'Raw sketch: '+b,note,'Differences: '+count,'Label loops (expected to observed): '+groupText(labelLoops(rows)),tip,'','Drawing slot,Expected,Sketch position,Observed,Result',...rows.map(r=>[r.slot,r.want,r.source,r.got,r.ok?'Same':'Diff'].join(',')),'','Labels only. This does not verify continuity or equipment safety.'].join('\n');
+  report=reportText(a,b,face,fromSample,result);
   $('report').disabled=false;
  }finally{compareSaved()}
 }
