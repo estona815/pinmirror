@@ -241,7 +241,7 @@ for(const id of ['target','sketch']){
 // Compare locally with the active export. Never treat pasted text as markup.
 const comparison=document.createElement('details');
 comparison.style.cssText='margin-top:16px;border-top:1px solid #899991;padding:12px 0;overflow-wrap:anywhere';
-comparison.innerHTML='<summary style="cursor:pointer;font-weight:700;padding:8px 0">Check a saved comparison</summary><p>Keep this comparison here, open a downloaded report or paste its text. Clear the box before keeping a different one. Reset changes the example and leaves the box alone. Download a copy before leaving the page. The app checks the saved drawing, sketch and view against their own result before comparing revisions. Text stays in this tab. Matching text cannot establish which face was actually seen.</p><button type="button" id="keepCurrent">Keep current report</button><label for="saved">Saved report</label><textarea autocomplete="off" spellcheck="false" id="saved" rows="5" style="display:block;width:100%;min-width:0;font:14px/1.4 monospace;margin:6px 0;padding:8px;color:#172726;background:white;border:1px solid #809285;border-radius:8px"></textarea><button type="button" id="emptySaved">Clear saved text</button><p id="compareNote" role="status"></p>';
+comparison.innerHTML='<summary style="cursor:pointer;font-weight:700;padding:8px 0">Check a saved comparison</summary><p>Keep this comparison here, open a downloaded report or paste its text. Clear the box before keeping a different one. Reset changes the example and leaves the box alone. Download a copy before leaving the page. The app checks the saved drawing, sketch and view against their own result before comparing revisions. Text stays in this tab. Names are reconstructed from report contents. A renamed file still works. Matching text cannot establish which face was actually seen.</p><button type="button" id="keepCurrent">Keep current report</button><label for="saved">Saved report</label><textarea autocomplete="off" spellcheck="false" id="saved" rows="5" style="display:block;width:100%;min-width:0;font:14px/1.4 monospace;margin:6px 0;padding:8px;color:#172726;background:white;border:1px solid #809285;border-radius:8px"></textarea><button type="button" id="emptySaved">Clear saved text</button><p id="compareNote" role="status"></p>';
 $('report').after(comparison);
 function explanation({swapped,count},face){
   const tip=swapped?'Labels at '+swapped.join(' and ')+' appear exchanged.':count?'Review the highlighted positions.':'Every transformed label agrees with the drawing.';
@@ -478,7 +478,21 @@ picker.onchange=async()=>{
   if(version===readVersion)fileStatus.textContent='Cannot read this file. Choose a UTF-8 PinMirror text report or paste the report into Saved report.';
  }
 };
+// Use only validated fields in local filenames. A name is never proof of a match.
+function reportName(text){
+ const lines=text.split('\n');
+ const source=lines[2]==='Sketch source: example (rear)'?'example':'custom';
+ const face=lines[1].endsWith('rear')?'rear':'front';
+ return 'pinmirror-D'+lines[3].slice(9)+'-S'+lines[4].slice(12)+'-'+face+'-'+source+'.txt';
+}
+const filename=document.createElement('small');
+filename.id='filename';
+filename.style.cssText='display:block;overflow-wrap:anywhere;margin-top:6px';
+$('report').after(filename);
+$('report').setAttribute('aria-describedby','filename');
 function compareSaved(){
+ filename.textContent=report?'Suggested file: '+reportName(report)+' · D = drawing, S = raw sketch. The name includes both label orders.':'';
+
  openLocal.disabled=Boolean($('saved').value);
  $('keepCurrent').disabled=!report||Boolean($('saved').value);
  changes.replaceChildren();
@@ -505,6 +519,10 @@ function compareSaved(){
     if(sameDrawing)previewRevision(old,$('sketch').value);
     return;
    }
+   const names=document.createElement('p');
+   names.id='comparedFiles';
+   names.append('Saved inputs · '+reportName(text),document.createElement('br'),'Current inputs · '+reportName(report));
+   changes.append(names);
    revisionRows(old,now);
    const changed=['view','source','drawing','raw sketch','row direction','difference count','label loops','summary'].filter((_,i)=>old[i+1]!==now[i+1]);
    const slots=PinMirror.slots.filter((_,i)=>old[11+i]!==now[11+i]);
@@ -587,7 +605,7 @@ document.querySelector('.pair').onclick=e=>{
 $('report').onclick=()=>{
   if(!report)return;
   const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([report],{type:'text/plain'}));
-  link.download='pinmirror-comparison.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500);
+  link.download=reportName(report);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500);
 };
 // A viewing face belongs to the pair of sketches shown together.
 for(const radio of document.querySelectorAll('input[name=view]'))radio.autocomplete='off';

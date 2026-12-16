@@ -1,12 +1,12 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-import itertools,sys
+import itertools,sys,os
 ps=[''.join(s) for s in itertools.permutations('123456')]
 def flip(s):return s[:3][::-1]+s[3:][::-1]
 slots='A1 A2 A3 B1 B2 B3'.split()
 with sync_playwright() as w:
  for e,width in [(w.chromium,320),(w.webkit,1180)]:
-  b=e.launch()
+  b=e.launch(executable_path=os.getenv('PLAYWRIGHT_WEBKIT_PATH') if e==w.webkit else None)
   p=b.new_page(viewport=dict(width=width,height=880));p.set_default_timeout(4200)
   errors=[];p.on('pageerror',lambda exc:errors.append(str(exc)))
   with p.expect_response(lambda r:r.url.endswith('/lab.js')) as res:
