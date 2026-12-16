@@ -55,7 +55,77 @@ $('path').after(loops);
 function groupText(groups){
   return groups.length?groups.map(g=>[...g,g[0]].join(' → ')).join('  /  '):'No misplaced labels';
 }
+// Paper-only comparison. Preserve the raw sketch and the confirmed report.
+const paper=document.createElement('details');
+paper.id='paper';
+paper.innerHTML='<summary>How many label swaps on paper?</summary>'+
+ '<p>Read both rows from the front. One move exchanges two labels anywhere on the page. The changed positions are outlined. The drawing and report stay untouched.</p>'+
+ '<div id="paperSteps"></div>'+
+ '<small>A loop of k labels needs k − 1 exchanges. A swap can split one loop into two at most, counting matching labels as loops of one. Each step above fixes one slot and splits a loop. A shorter path cannot identify the actual view. Check the original sketch. This is a paper puzzle only.</small>';
+loops.after(paper);
+function paperRoute(rows){
+ const labels=rows.map(row=>row.got);
+ const route=[{labels:labels.slice(),positions:[]}];
+ for(const [i,row] of rows.entries()){
+  if(labels[i]===row.want)continue;
+  const j=labels.indexOf(row.want);
+  [labels[i],labels[j]]=[labels[j],labels[i]];
+  route.push({labels:labels.slice(),positions:[i,j]});
+ }
+ return route;
+}
+function showPaper(result,face){
+ const parent=$('paperSteps');
+ parent.replaceChildren();
+ paper.hidden=result.state==='invalid';
+ if(paper.hidden)return;
+ for(const side of face==='unknown'?['front','rear']:[face]){
+  const {rows,count}=result.views[side],route=paperRoute(rows);
+  const card=document.createElement('section');
+  card.dataset.side=side;
+  card.style.cssText='padding:10px;background:#f2f5ec;color:#172726;margin:10px 0;border-radius:10px';
+  const title=document.createElement('b');
+  title.textContent=(face==='unknown'?'If ':'Reading as ')+side+' · '+count+' different · '+(route.length-1)+(route.length===2?' swap minimum':' swaps minimum');
+  const grid=document.createElement('div');
+  grid.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0';
+  const status=document.createElement('p');
+  status.setAttribute('role','status');
+  const controls=document.createElement('div');
+  controls.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+  const back=document.createElement('button'),next=document.createElement('button');
+  back.type=next.type='button';
+  back.textContent='Back';next.textContent='Next swap';
+  back.setAttribute('aria-label','Back one swap, '+side+' view');
+  next.setAttribute('aria-label','Next swap, '+side+' view');
+  controls.append(back,next);
+  controls.hidden=route.length===1;
+  if(controls.hidden)controls.style.display='none';
+  card.append(title,grid,status,controls);parent.append(card);
+  let step=0;
+  function paint(){
+   const {labels,positions}=route[step];
+   grid.replaceChildren();
+   for(const [i,label] of labels.entries()){
+    const cell=document.createElement('span');
+    cell.style.cssText='display:grid;justify-items:center;padding:4px 0;border-radius:6px;border:2px solid '+(positions.includes(i)?'#8a440a':'transparent');
+    cell.style.background=colors[Number(label)-1];
+    const slot=document.createElement('small'),digit=document.createElement('b');
+    slot.textContent=rows[i].slot;digit.textContent=label;
+    cell.append(slot,digit);grid.append(cell);
+   }
+   const left=rows.filter((r,i)=>labels[i]!==r.want).length;
+   const action=step?'Exchanged '+positions.map(i=>rows[i].slot).join(' and ')+'. ':'Original layout. ';
+   status.textContent='Step '+step+' of '+(route.length-1)+' · '+action+(left?left+' still differ.':'All labels match on paper.');
+   back.disabled=step===0;next.disabled=step===route.length-1;
+   back.style.opacity=back.disabled?'0.55':'1';next.style.opacity=next.disabled?'0.55':'1';
+  }
+  back.onclick=()=>{if(step>0){step--;paint();if(back.disabled)next.focus()}};
+  next.onclick=()=>{if(step<route.length-1){step++;paint();if(next.disabled)back.focus()}};
+  paint();
+ }
+}
 function explainLoops(result,face){
+  showPaper(result,face);
   loops.replaceChildren();
   loops.hidden=result.state==='invalid';
   if(loops.hidden)return;
