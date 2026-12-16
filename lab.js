@@ -168,7 +168,41 @@ for(const id of ['target','sketch']){
   $(id).after(box);
   $(id).setAttribute('aria-describedby',$(id).getAttribute('aria-describedby')+' '+box.id);
 }
+// Compare locally with the active export. Never treat pasted text as markup.
+const comparison=document.createElement('details');
+comparison.style.cssText='margin-top:16px;border-top:1px solid #899991;padding:12px 0;overflow-wrap:anywhere';
+comparison.innerHTML='<summary style="cursor:pointer;font-weight:700;padding:8px 0">Check a saved comparison</summary><p>Paste a PinMirror text report below. The comparison stays in this tab. Matching text cannot establish which face was actually seen.</p><label for="saved">Saved report</label><textarea autocomplete="off" spellcheck="false" id="saved" rows="5" style="display:block;width:100%;min-width:0;font:14px/1.4 monospace;margin:6px 0;padding:8px;color:#172726;background:white;border:1px solid #809285;border-radius:8px"></textarea><button type="button" id="emptySaved">Clear pasted text</button><p id="compareNote" role="status"></p>';
+$('report').after(comparison);
+function compareSaved(){
+ const text=$('saved').value.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n$/,'');
+ let msg='';
+ if(!report)msg='Confirm a valid sketch and view first. No comparison yet.';
+ else if(!text)msg='Paste the whole report to compare it with the current export.';
+ else if(text===report)msg='Report matches the current export. All six slot rows agree with the screen.';
+ else{
+  const old=text.split('\n'),now=report.split('\n');
+  if(old.length!==now.length||[0,9,10,17,18].some(i=>old[i]!==now[i])||
+     !/^Key up \| View supplied by user: (front|rear)$/.test(old[1])||
+     !/^Sketch source: (custom entry|example \(rear\))$/.test(old[2])||
+     !old[3].startsWith('Drawing: ')||!PinMirror.parse(old[3].slice(9))||
+     !old[4].startsWith('Raw sketch: ')||!PinMirror.parse(old[4].slice(12))||
+     !/^Differences: [0-6]$/.test(old[6])||
+     PinMirror.slots.some((slot,i)=>!old[11+i].startsWith(slot+',')||!/^([AB][123]),[1-6],[AB][123],[1-6],(Same|Diff)$/.test(old[11+i])))
+   msg='Cannot compare this format. Paste a complete current-format PinMirror report.';
+  else{
+   const changed=['view','source','drawing','raw sketch','row direction','difference count','label loops','summary'].filter((_,i)=>old[i+1]!==now[i+1]);
+   const slots=PinMirror.slots.filter((_,i)=>old[11+i]!==now[11+i]);
+   msg='Report differs.'+(changed.length?' Changed fields: '+changed.join(', ')+'.':'')+
+     (slots.length?' Changed rows: '+slots.join(', ')+'.':' Slot rows are unchanged.')+
+     (old[6]===now[6]?' The difference count is unchanged.':'');
+  }
+ }
+ $('compareNote').textContent=msg;
+}
+$('saved').oninput=compareSaved;
+$('emptySaved').onclick=()=>{$('saved').value='';compareSaved();$('saved').focus()};
 function draw(){
+ try{
   const a=$('target').value,b=$('sketch').value,face=document.querySelector('input[name=view]:checked').value;
   const result=PinMirror.compare(a,b,face);
   explainLoops(result,face);
@@ -208,6 +242,7 @@ function draw(){
   if(conflict)return;
   report=['PinMirror | Six-slot sketch comparison','Key up | View supplied by user: '+face,'Sketch source: '+(fromSample?'example (rear)':'custom entry'),'Drawing: '+a,'Raw sketch: '+b,note,'Differences: '+count,'Label loops (expected to observed): '+groupText(labelLoops(rows)),tip,'','Drawing slot,Expected,Sketch position,Observed,Result',...rows.map(r=>[r.slot,r.want,r.source,r.got,r.ok?'Same':'Diff'].join(',')),'','Labels only. This does not verify continuity or equipment safety.'].join('\n');
   $('report').disabled=false;
+ }finally{compareSaved()}
 }
 function loadCase(i){
   sampleSketch=i;active=i;selected=null;$('target').value='123456';$('sketch').value=cases[i];
