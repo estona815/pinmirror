@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PinMirror · Missing labels</title>
+<style>
+*{box-sizing:border-box}body{max-width:900px;margin:24px auto;padding:0 16px;background:#f2f5f9;color:#172c42;font:16px/1.5 system-ui}header,.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}header{border-bottom:1px solid #c7d2df;padding-bottom:15px}a{color:#124a8d}h1{font-size:clamp(28px,5vw,44px);letter-spacing:-.04em;line-height:1.12;margin:22px 0 10px}h2{font-size:18px;margin:8px 0}p{margin:8px 0 16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}section,details{background:white;padding:18px;border-radius:14px;border:1px solid #d1dce9}.plug{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#1b334b;padding:10px;border-radius:10px;position:relative;margin:20px 0 12px}.plug:before{content:"";position:absolute;width:42px;height:9px;top:-8px;left:calc(50% - 21px);background:#1b334b;border-radius:5px 5px 0 0}.plug div,.plug label{background:#f0f5fb;border-radius:6px;text-align:center;font: bold 23px monospace;padding:5px}.plug small{display:block;color:#495e75;font:12px system-ui}select,button{font:inherit;padding:8px;border-radius:8px;background:white;color:inherit;border:1px solid #8296ad;min-height:44px;cursor:pointer}.plug select{width:100%;text-align:center;padding:0;background:transparent;border:none}.plug div span{display:block;line-height:44px}.plug label.pick{background:#ffde86}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #d06a00}.result{margin:14px 0;background:#143451;color:white;padding:16px;border-radius:12px}.result b{color:#ffde86}.result h2{font-size:21px}.result p{margin:4px 0}button.best{background:#ffde86;border-color:#754f06;font-weight:700}.actions{display:flex;gap:8px;flex-wrap:wrap}#answers{margin-top:12px}#answers button{margin:4px 4px 4px 0;text-align:left}details{margin:14px 0}summary{cursor:pointer;font-weight:bold}small{color:#415773} @media(max-width:620px){.grid{grid-template-columns:1fr}.grid section:first-child .plug{display:none}section,details{padding:12px}.plug label{min-width:0}body{margin:12px auto}.grid{gap:8px}}
+</style>
+<header><strong>PinMirror / Paper exercise</strong><a href="index.html">Full sketch lab</a></header>
+<h1>Which label would you read next?</h1>
+<p>The bottom row is smudged. You can ask for one missing label or the viewing face. Which question narrows the possible number of differences, even if the answer is unhelpful?</p>
+<div class="grid"><section><h2>Drawing · front</h2><div class="plug" id="drawing"></div><small>Key up. Top row 1 2 3 · Bottom row 4 5 6</small></section>
+<section><h2>Sketch · as written</h2><div class="plug" id="paper"></div>
+<div class="row"><label>Face <select id="view"><option value="unknown">Not sure</option><option value="front">Front</option><option value="rear">Rear</option></select></label><button id="reset">Reset</button></div></section></div>
+<div class="result" id="status" role="status"></div>
+<section id="options"><h2>Compare questions</h2><p>Each button shows how many distinct counts could remain in the worst case. Select one to explore its answers.</p><div class="actions" id="choices"></div><div id="answers"></div><button id="undo">Undo last change</button></section>
+<details><summary>How does this work?</summary><p>Use each digit from 1 to 6 exactly once. A question mark means unreadable. Clear a slot before moving its label elsewhere. Each completed sketch is compared with the same drawing. Rear reverses each row separately. One face must apply to the entire sketch.</p><p>For each question, group the completions by answer. Count the different totals of incorrect positions in each group. The smallest worst count wins. This only narrows how many positions differ. It cannot prove the face, identify every error or check equipment. All examples are fictional.</p></details>
+<small>This page never fills unreadable labels on its own. It does not create a report or change the full lab. Built with OpenAI Codex.</small>
+<script src="map.js"></script><script src="missing.js"></script><script>
+const $=id=>document.getElementById(id),{slots,solve}=Missing;
+let raw='214???',face='unknown',past=[],chosen;
+function button(text,action){const b=document.createElement('button');b.textContent=text;b.onclick=action;return b}
+for(let i=0;i<6;i++){
+ const name=slots[i];
+ $('drawing').innerHTML+='<div><small>'+name+'</small><span>'+(i+1)+'</span></div>';
+ const label=document.createElement('label');label.innerHTML='<small>'+name+'</small>';
+ const select=document.createElement('select');select.id=name;select.setAttribute('aria-label','Sketch '+name);
+ for(const v of '?123456')select.add(new Option(v,v));
+ select.onchange=()=>change(i,select.value);label.append(select);$('paper').append(label)
+}
+function change(i,v){past.push([raw,face]);if(i===6)face=v;else raw=raw.slice(0,i)+v+raw.slice(i+1);chosen=null;render()}
+function render(){
+ const {size,now,questions,best}=solve(raw,face),top=questions.filter(q=>q.worst===best&&best<now.length);
+ const hint=now.length===1?'The difference count is fixed.':top.length?'Best next check · '+top.map(q=>q.label).join(' or '):'No single check guarantees fewer possible counts.';
+ $('status').innerHTML='<b>'+size+' sketch and face combinations</b><h2>Possible difference counts · '+now.join(', ')+'</h2><p>'+hint+'</p>';
+ $('view').value=face;$('undo').disabled=!past.length;
+ slots.slice(0,6).forEach((id,i)=>{const s=$(id);s.value=raw[i];for(const o of s.options)o.disabled=o.value!=='?'&&o.value!==raw[i]&&raw.includes(o.value);s.parentElement.classList.toggle('pick',top.some(q=>q.i===i))});
+ $('choices').replaceChildren();$('answers').replaceChildren();
+ const active=questions.find(q=>q.i===chosen)||top[0]||questions[0];
+ for(const q of questions){
+  const b=button(q.label+' · '+q.worst,()=>{chosen=q.i;render();$('choices').children[questions.indexOf(q)].focus()});
+  b.setAttribute('aria-pressed',String(active===q));if(top.includes(q))b.className='best';$('choices').append(b)
+ }
+ if(!active){$('answers').textContent='All details supplied. Reset or undo to try another case.';return}
+ const h=document.createElement('strong');h.textContent='Try an answer for '+active.label+' → possible counts';$('answers').append(h,document.createElement('br'));
+ for(const r of active.results)$('answers').append(button(r.answer+' → '+r.counts.join(', '),()=>{change(active.i,r.answer);$('undo').focus()}))
+}
+$('view').onchange=()=>change(6,$('view').value);
+$('reset').onclick=()=>{raw='214???';face='unknown';past=[];chosen=null;render()};
+$('undo').onclick=()=>{if(past.length){[raw,face]=past.pop();chosen=null;render()}};
+render()
+</script></html>
