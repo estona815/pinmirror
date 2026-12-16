@@ -227,14 +227,13 @@ function revisionRows(old,now){
   caution.textContent='Check both recorded views against the original notes. Agreement between records does not establish a match to the drawing.';
   card.append(note,caution);
   changes.append(card);
-  return;
  }
  if(old[3]!==now[3]){
   changes.textContent='Different drawing or viewing face. Check the reference before interpreting changes in agreement.';
   return;
  }
  const head=document.createElement('strong');
- head.textContent='Observed labels · saved → current';
+ head.textContent='Against the drawing · saved → current in front view';
  const rows=document.createElement('ul');
  rows.style.cssText='list-style:none;padding:0;margin:6px 0';
  for(let i=0;i<6;i++){
@@ -250,6 +249,7 @@ function revisionRows(old,now){
   rows.append(item);
  }
  if(rows.childElementCount)changes.append(head,rows);
+ else if(old[1]!==now[1])changes.append('Both records match the drawing at all six slots after alignment.');
 }
 function compareSaved(){
  changes.replaceChildren();
@@ -277,8 +277,13 @@ function compareSaved(){
    revisionRows(old,now);
    const changed=['view','source','drawing','raw sketch','row direction','difference count','label loops','summary'].filter((_,i)=>old[i+1]!==now[i+1]);
    const slots=PinMirror.slots.filter((_,i)=>old[11+i]!==now[11+i]);
+   // Source columns change with the view even when the aligned labels agree.
+   const sameDrawing=old[3]===now[3];
+   const rowNote=!sameDrawing?' Compare the drawings first.':old[1]!==now[1]?
+    ' The original slot coordinates use different views. See the aligned labels below.':
+    (slots.length?' Changed rows: '+slots.join(', ')+'.':' Slot rows are unchanged.');
    msg='Report differs.'+(changed.length?' Changed fields: '+changed.join(', ')+'.':'')+
-     (slots.length?' Changed rows: '+slots.join(', ')+'.':' Slot rows are unchanged.')+
+     rowNote+
      (old[6]===now[6]?' The difference count is unchanged.':'');
   }
  }
