@@ -200,7 +200,35 @@ function inconsistent(lines){
  if(slots.length)bad.push('slot rows '+slots.join(', '));
  return bad.length?'Recheck '+bad.join(' · ')+'.':'';
 }
+const changes=document.createElement('div');
+changes.id='slotChanges';
+changes.setAttribute('aria-live','polite');
+comparison.append(changes);
+function revisionRows(old,now){
+ if(old[3]!==now[3]||old[1]!==now[1]){
+  changes.textContent='Different drawing or viewing face. Check the reference before interpreting changes in agreement.';
+  return;
+ }
+ const head=document.createElement('strong');
+ head.textContent='Observed labels · saved → current';
+ const rows=document.createElement('ul');
+ rows.style.cssText='list-style:none;padding:0;margin:6px 0';
+ for(let i=0;i<6;i++){
+  const [slot,want,,before]=old[11+i].split(',');
+  const after=now[11+i].split(',')[3];
+  if(before===want&&after===want)continue;
+  const item=document.createElement('li');
+  const status=after===want?'Now matches':before===want?'New difference':'Still differs';
+  item.style.cssText='margin:5px 0;padding:8px;border-left:4px solid '+(after===want?'#28755f':'#a45323')+';background:#f4f5ef;color:#172726;overflow-wrap:anywhere';
+  const title=document.createElement('b');
+  title.textContent=slot+' · '+status;
+  item.append(title,document.createElement('br'),before+' → '+after+' · Expected '+want);
+  rows.append(item);
+ }
+ if(rows.childElementCount)changes.append(head,rows);
+}
 function compareSaved(){
+ changes.replaceChildren();
  const text=$('saved').value.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n$/,'');
  let msg='';
  if(!report)msg='Confirm a valid sketch and view first. No comparison yet.';
@@ -222,6 +250,7 @@ function compareSaved(){
     $('compareNote').textContent='Saved report is internally inconsistent. '+issue+' Compare with the original notes before comparing revisions.';
     return;
    }
+   revisionRows(old,now);
    const changed=['view','source','drawing','raw sketch','row direction','difference count','label loops','summary'].filter((_,i)=>old[i+1]!==now[i+1]);
    const slots=PinMirror.slots.filter((_,i)=>old[11+i]!==now[11+i]);
    msg='Report differs.'+(changed.length?' Changed fields: '+changed.join(', ')+'.':'')+
