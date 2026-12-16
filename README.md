@@ -21,6 +21,12 @@ Run `node check.js` with Node 18+ for the model check. The reference synthesizes
 
 Optional UI check with Python 3.9+, Playwright and installed Chrome: `python3 -B browser_check.py`. This runs offline after installation. Allow about ten seconds. The checks cover 320, 390, 1024 and 1360 pixel widths, label tracing, comparison export, invalid entries, reset and view conflicts.
 
+## Partial sketches
+
+Open [the paper exercise](missing.html) and choose **Try two goals**. In `??3?64`, asking for A2 leaves at most two possible totals. Asking the face leaves at most two uncertain front positions. Choose **A2 = 1** to fix the total at five while A3 and B1 are still unresolved. Undo and choose **Front** to see the converse.
+
+Run `node missing.test.cjs` for count decisions and `node positions.test.cjs` for the position comparisons. Each uses all 720 complete sketches and masks subsets of the six digits. Among 2,400 sketches with three blanks and an unknown face, 96 have no single question optimal for both objectives. The exercise measures ambiguity in fictional drawings. It does not measure a team's performance.
+
 ## Boundaries and credits
 
 Only the same fictional connector with a top key in both views is supported. The model assumes two rows of three uniquely numbered wires, no rotation and no missing contacts. No physical or electrical testing is performed. Nobody has validated this with a robot team.
