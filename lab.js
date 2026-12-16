@@ -389,9 +389,11 @@ function compareSaved(){
 }
 $('saved').oninput=compareSaved;
 $('emptySaved').onclick=()=>{$('saved').value='';compareSaved();$('saved').focus()};
+let displayedView;
 function draw(){
  try{
   const a=$('target').value,b=$('sketch').value,face=document.querySelector('input[name=view]:checked').value;
+  displayedView={a,b,face};
   const result=PinMirror.compare(a,b,face);
   explainLoops(result,face);
   const fromSample=sampleSketch!==null && b===cases[sampleSketch];
@@ -454,4 +456,17 @@ $('report').onclick=()=>{
   const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([report],{type:'text/plain'}));
   link.download='pinmirror-comparison.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1500);
 };
+// A viewing face belongs to the pair of sketches shown together.
+for(const radio of document.querySelectorAll('input[name=view]'))radio.autocomplete='off';
+$('saved').autocomplete='off';
 loadCase(0);
+window.addEventListener('pageshow',()=>{
+  setTimeout(()=>{
+    const same=displayedView.a===$('target').value && displayedView.b===$('sketch').value;
+    if(!same){edited();return}
+    for(const radio of document.querySelectorAll('input[name=view]')){
+      radio.checked=radio.value===displayedView.face;
+    }
+    compareSaved();
+  },0);
+});
