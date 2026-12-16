@@ -205,7 +205,31 @@ changes.id='slotChanges';
 changes.setAttribute('aria-live','polite');
 comparison.append(changes);
 function revisionRows(old,now){
- if(old[3]!==now[3]||old[1]!==now[1]){
+ if(old[3]===now[3] && old[1]!==now[1]){
+  const heading=document.createElement('strong');
+  heading.textContent='Same drawing · different sketch views';
+  const card=document.createElement('div');
+  card.style.cssText='padding:10px;background:#eef5ed;color:#172726;border-left:4px solid #28755f;overflow-wrap:anywhere';
+  card.append(heading);
+  const aligned=[old,now].map((record,i)=>{
+   const face=record[1].split(': ')[1];
+   const raw=record[4].slice(12);
+   const ids=record.slice(11,17).map(row=>row.split(',')[3]).join('');
+   const line=document.createElement('p');
+   line.textContent=(i?'Current':'Saved')+' ('+face+') · raw '+raw+' → front '+ids;
+   card.append(line);
+   return ids;
+  });
+  const delta=PinMirror.slots.filter((_,i)=>aligned[0][i]!==aligned[1][i]);
+  const note=document.createElement('p');
+  note.textContent=delta.length?'After alignment, the records differ at '+delta.join(', ')+'.':'After alignment, all six recorded labels agree with each other.';
+  const caution=document.createElement('small');
+  caution.textContent='Check both recorded views against the original notes. Agreement between records does not establish a match to the drawing.';
+  card.append(note,caution);
+  changes.append(card);
+  return;
+ }
+ if(old[3]!==now[3]){
   changes.textContent='Different drawing or viewing face. Check the reference before interpreting changes in agreement.';
   return;
  }
